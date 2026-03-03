@@ -1,10 +1,7 @@
 import streamlit as st
-import random
-import time
 import os
 import requests
-import feedparser
-from datetime import datetime
+import json
 from dotenv import load_dotenv
 from openai import OpenAI
 from concurrent.futures import ThreadPoolExecutor
@@ -13,12 +10,12 @@ import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 
-# Load Environment Variables
+# 환경 변수(.env) 로드
 load_dotenv(override=True)
 
-# --- Page Configuration ---
+# --- 페이지 설정 ---
 st.set_page_config(
-    page_title="Generative AI Job Agent V23",
+    page_title="생성형 AI 채용 에이전트 V23",
     page_icon="🤖",
     layout="wide",
 )
@@ -34,7 +31,7 @@ def load_css():
     except Exception:
         pass
 
-# --- AI Job Agent Class (Refined Search Logic) ---
+# --- AI 채용 에이전트 클래스 (검색 로직 최적화 버전) ---
 # =================================================================
 # --- 에이전트 아키텍처: 내부 엔진 및 도구(Tools) 정의 ---
 # =================================================================
@@ -131,18 +128,18 @@ class JobAgent:
                     is_it_job = any(k in title_lower for k in it_keywords)
                     
                     if (is_it_job and tech_match) or self.preferences['role'] != "전체 (IT)":
-                        # Try to extract location from title if possible (e.g. "[서울] ...")
+                        # 제목에서 지역 정보(예: [서울])를 추출하려고 시도합니다.
                         extracted_loc = "전국"
                         company_name = "Incruit Verified"
                         job_title = full_title
                         
                         if '[' in full_title and ']' in full_title:
-                            # Usually format is [Company] [Location] Title or [Location] [Company] Title
+                            # 보통 [회사명] [지역명] 제목 또는 [지역명] [회사명] 제목 형식입니다.
                             parts = full_title.split(']')
-                            # Heuristic: First part is usually company, second is often location or part of title
+                            # 경험적 규칙(Heuristic): 보통 첫 번째 대괄호는 회사명, 두 번째는 지역명으로 간주합니다.
                             company_candidate = parts[0].replace('[', '').strip()
                             
-                            # Check if any part looks like a location
+                            # 각 부분 중에서 실제 지역 이름이 포함되어 있는지 확인합니다.
                             for part in parts:
                                 clean_part = part.replace('[', '').strip()
                                 if any(city in clean_part for city in ["서울", "경기", "인천", "부산", "대구", "광주", "대전", "울산", "세종", "강원", "경남", "경북", "전남", "전북", "충남", "충북", "제주"]):
@@ -185,7 +182,7 @@ class JobAgent:
                 raw_jobs = data.get('data', [])
                 jobs = []
                 for j in raw_jobs:
-                    # Filter by tech stack keyword
+                    # 사용자가 입력한 기술 스택 키워드로 필터링합니다.
                     if self.preferences['tech_stack'].lower() in j['position'].lower() or self.preferences['role'] == "전체 (IT)":
                         jobs.append({
                             "site": "Wanted",
@@ -234,10 +231,9 @@ class JobAgent:
                     messages=[{"role": "user", "content": prompt}],
                     response_format={"type": "json_object"}
                 )
-                import json
                 res = json.loads(response.choices[0].message.content)
                 if res['score'] >= 50:
-                    # Experience classification (heuristic + AI)
+                    # 경력 구분 (규칙 기반 + AI 판단)
                     exp_type = "경력무관"
                     title_lower = job['title'].lower()
                     if any(k in title_lower for k in ["신입", "intern", "인턴"]):
@@ -255,7 +251,7 @@ class JobAgent:
             except Exception as e:
                 pass
 
-        # Parallel Execution (Max 10 workers for speed/stability balance)
+        # 병렬 실행 (속도와 안정성을 위해 최대 10개의 스레드 사용)
         self.log_action("🧠", f"추론 엔진 가동: {len(jobs)}개의 공고를 병렬 분석합니다.")
         with ThreadPoolExecutor(max_workers=10) as executor:
             executor.map(analyze_job, jobs)
@@ -273,14 +269,11 @@ class JobAgent:
             
         try:
             self.log_action("📑", "도구 [ReportGenerator] 가동: 통계 요약 및 시장 인사이트 도출 중...")
-            # 데이터 집계 (Aggregation)
-            total_count = len(self.found_jobs)
-            
-            # Regional aggregation
+            # 지역별 데이터 집계
             locations = []
             for j in self.found_jobs:
                 loc_raw = j['location'].split()[0] if j['location'] else "기타"
-                # Standardize common regions
+                # 주요 지역 명칭 표준화
                 loc_std = "기타"
                 for city in ["서울", "경기", "인천", "부산", "대구", "광주", "대전", "울산", "세종", "강원", "경남", "경북", "전남", "전북", "충남", "충북", "제주"]:
                     if city in loc_raw:
@@ -296,7 +289,7 @@ class JobAgent:
             loc_counts = {loc: locations.count(loc) for loc in set(locations)}
             sorted_locs = sorted(loc_counts.items(), key=lambda x: x[1], reverse=True)
             
-            # Experience aggregation
+            # 경력별 데이터 집계
             exp_counts = {"신입": 0, "경력": 0, "경력무관": 0}
             for j in self.found_jobs:
                 etype = j.get('exp_type', "경력무관")
@@ -306,7 +299,7 @@ class JobAgent:
             senior_cnt = exp_counts["경력"]
             any_cnt = exp_counts["경력무관"]
             
-            # Formatting top matches for AI context (optional but helpful for the advice part)
+            # AI 분석을 위해 상위 매칭 공고를 텍스트 형식으로 변환
             top_matches = "\n".join([f"- {j['company']}: {j['title']} ({j['score']}%)" for j in self.found_jobs[:3]])
             
             prompt = f"""
@@ -357,13 +350,13 @@ class JobAgent:
         except Exception as e:
             return f"보고서 생성 중 오류 발생: {str(e)}"
 
-    def execute_final_report_assembly(self):
+    def execute_final_report_assembly(self, report=None):
         """[액션] AI 분석과 공고 리스트를 결합하여 최종 사용자 보고서를 조립합니다."""
         # 생각: "사용자가 메일로 받아볼 수 있도록 AI 리포트와 실제 공고 링크들을 깔끔한 마운다운 형태로 통합해야겠다."
-        ai_report = st.session_state.report if st.session_state.report else self.tool_generate_market_report()
+        ai_report = report if report else (st.session_state.report if 'report' in st.session_state and st.session_state.report else self.tool_generate_market_report())
         
         job_list_md = "\n\n### 📑 주요 매칭 공고 리스트\n"
-        # Sort by score descending
+        # 매칭 점수를 기준으로 내림차순 정렬
         sorted_jobs = sorted(self.found_jobs, key=lambda x: x['score'], reverse=True)
         
         for i, job in enumerate(sorted_jobs[:15], 1):
@@ -374,7 +367,7 @@ class JobAgent:
         return final_report
 
 def send_email(to_email, subject, body):
-    """Sends an email using Gmail SMTP."""
+    """Gmail SMTP를 사용하여 이메일을 발송합니다."""
     smtp_user = os.getenv("EMAIL_USER")
     smtp_pass = os.getenv("EMAIL_PASS")
     
@@ -397,7 +390,7 @@ def send_email(to_email, subject, body):
     except Exception as e:
         return False, f"이메일 발송 중 오류 발생: {str(e)}"
 
-# --- UI Components ---
+# --- UI 컴포넌트 함수 ---
 def render_job_card(job):
     badge_class = f"badge-{job['site'].lower()}"
     st.markdown(f"""
@@ -405,13 +398,13 @@ def render_job_card(job):
             <div style="display: flex; justify-content: space-between;">
                 <div>
                     <span class="site-badge {badge_class}">{job['site']}</span>
-                    <span class="match-score">Match: {job['score']}%</span>
+                    <span class="match-score">매칭률: {job['score']}%</span>
                     <h3 style="margin: 8px 0;"><a href="{job['link']}" target="_blank" style="text-decoration:none; color:inherit;">{job['title']} 🔗</a></h3>
                     <p style="color: #94a3b8; margin: 4px 0;"><b>{job['company']}</b> | {job['location']}</p>
                 </div>
             </div>
             <div class="ai-insight">
-                💡 <b>AI Verdict:</b> <span style="color:#60a5fa;">{job.get('verdict', '')}</span><hr style="opacity:0.2; margin:8px 0;">
+                💡 <b>AI 판단 결과:</b> <span style="color:#60a5fa;">{job.get('verdict', '')}</span><hr style="opacity:0.2; margin:8px 0;">
                 <div style="font-size: 0.9rem;">{job['insight']}</div>
             </div>
         </div>
@@ -421,7 +414,7 @@ def main():
     load_css()
     
     with st.sidebar:
-        st.header("🏢 Professional Profiler")
+        st.header("🏢 전문가 프로필 설정")
         job_role = st.selectbox("희망 직무 (Role Category)", [
             "전체 (IT)", "서버/백엔드", "프론트엔드", "웹 풀스택", 
             "안드로이드/iOS", "데이터/AI/ML", "DevOps/인프라", "임베디드", "기타"
@@ -429,14 +422,14 @@ def main():
         
         tech_input = st.text_input("상세 기술/키워드 (예: Python, React)")
         
-        # Expanded list of 17 metropolitan cities and provinces
+        # 17개 광역시도 및 주요 지역 리스트
         locations = [
             "전체", "서울", "경기", "인천", "부산", "대구", "광주", "대전", 
             "울산", "세종", "강원", "경남", "경북", "전남", "전북", "충남", "충북", "제주", "원격"
         ]
         loc_input = st.selectbox("희망 지역 (Target Location)", locations, index=0)
         
-        # Categorical experience selection
+        # 경력 수준별 카테고리 선택
         exp_options = ["전체", "신입", "경력(5년 미만)", "경력(5년 이상)"]
         exp_input = st.selectbox("경력 구분 (Experience)", exp_options, index=0)
         
@@ -444,10 +437,10 @@ def main():
         sources = st.multiselect("데이터 소스", ["원티드 (Wanted)", "인크루트 (Incruit)"], default=["원티드 (Wanted)", "인크루트 (Incruit)"])
         analyze_btn = st.button("🚀 AI 에이전트 분석 가동", use_container_width=True)
 
-    st.title("🤖 AI Job Agent V23: Strategic Market Insight")
+    st.title("🤖 AI 채용 에이전트 V23: 전략적 시장 분석")
     st.markdown(f"**직무 카테고리 최적화**: '{job_role}'에 특화된 실시간 마켓 데이터를 수집하고 분석합니다.")
 
-    # --- Session State Initialization ---
+    # --- 세션 상태(Session State) 초기화 ---
     if 'agent' not in st.session_state:
         st.session_state.agent = None
     if 'report' not in st.session_state:
@@ -463,7 +456,8 @@ def main():
         st.session_state.agent = JobAgent({'role': job_role, 'tech_stack': tech_input, 'location': loc_input, 'exp_level': exp_input})
         st.session_state.report = None
         st.session_state.analysis_active = True
-        st.rerun() # Ensure state is updated before starting
+        # 분석 시작 전 상태가 화면에 반영되도록 리런(Rerun) 호출
+        st.rerun() 
 
     if st.session_state.analysis_active and st.session_state.agent:
         agent = st.session_state.agent
@@ -471,7 +465,7 @@ def main():
         # 1. 데이터 수집 단계 (Tools 호출)
         if not agent.found_jobs and not st.session_state.get('fetching_done'):
             with st.status("🤖 에이전트가 도구를 사용하여 정보를 수집하고 있습니다...", expanded=True) as status:
-                st.write("📡 **Agent Task**: 외부 데이터 수집 (External Data Acquisition)")
+                st.write("📡 **에이전트 작업**: 외부 데이터 수집 (데이터 획득)")
                 agent.log_action("📡", "에이전트 시스템 초기화 및 데이터 소스 연결 중...")
                 
                 if "원티드 (Wanted)" in sources:
@@ -489,7 +483,7 @@ def main():
         # 2. 인지적 분석 단계 (Brain 가동)
         if st.session_state.get('fetching_done') and not st.session_state.get('reasoning_done'):
             with st.status(f"🧠 {len(agent.found_jobs)}개의 공고를 대상으로 정밀 분석 엔진을 가동합니다...", expanded=True) as status:
-                st.write("🧠 **Agent Task**: 핵심 추론 엔진 가동 (Core Reasoning Engine)")
+                st.write("🧠 **에이전트 작업**: 핵심 추론 엔진 가동 (추론 엔진)")
                 if agent.found_jobs:
                     agent.engine_reasoning_and_matching(list(agent.found_jobs))
                 
@@ -505,7 +499,7 @@ def main():
         # 3. 리포트 생성 단계 (Output 합성)
         if st.session_state.get('reasoning_done') and not st.session_state.report:
             with st.status("📑 최종 분석 및 커리어 리포트 작성 중...", expanded=True) as status:
-                st.write("📑 **Agent Task**: 시장 인사이트 합성 (Market Insight Synthesis)")
+                st.write("📑 **에이전트 작업**: 시장 인사이트 합성 (리포트 생성)")
                 st.session_state.report = agent.call_tool("generate_report")
                 
                 st.write("✅ 전략적 인사이트 도출 및 보고서 작성 완료")
@@ -517,7 +511,7 @@ def main():
             st.session_state.reasoning_done = False
             st.rerun()
 
-    # --- Persistent Display Area (Results only) ---
+    # --- 결과 출력 영역 (분석 완료 후 표시) ---
     if st.session_state.agent and not st.session_state.analysis_active:
         agent = st.session_state.agent
         st.divider()
@@ -544,7 +538,7 @@ def main():
                             final_report_text = agent.execute_final_report_assembly()
                             success, msg = send_email(
                                 email_target, 
-                                f"[AI Job Agent] {agent.preferences['role']} 맞춤 커리어 리포트", 
+                                f"[AI 채용 에이전트] {agent.preferences['role']} 맞춤 커리어 리포트", 
                                 final_report_text
                             )
                             if success:
@@ -552,7 +546,7 @@ def main():
                             else:
                                 st.error(msg)
                 
-                st.download_button("Download Report (MD)", report, file_name="career_report.md")
+                st.download_button("리포트 다운로드 (MD)", report, file_name="career_report.md")
             elif agent.found_jobs:
                 st.info("지원되는 공고가 있으나 보고서가 아직 생성되지 않았습니다.")
 
