@@ -1,0 +1,73 @@
+/* Custom CSS for AI Job Agent */
+@import url("https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;800&display=swap");
+
+html,
+body,
+[data-testid="stAppViewContainer"] {
+  font-family: "Pretendard", sans-serif;
+  background-color: #0f172a;
+  color: #f8fafc;
+}
+
+/* Glassmorphism Sidebar */
+[data-testid="stSidebar"] {
+  background: rgba(30, 41, 59, 0.7);
+  backdrop-filter: blur(10px);
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Dashboard Cards */
+.job-card {
+  background: rgba(30, 41, 59, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 24px;
+  margin-bottom: 16px;
+  transition: all 0.3s ease;
+}
+
+.job-card:hover {
+  transform: translateY(-4px);
+  border-color: #38bdf8;
+  box-shadow: 0 10px 15px -3px rgba(56, 189, 248, 0.1);
+}
+
+.match-score {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.1);
+  padding: 4px 12px;
+  border-radius: 9999px;
+}
+
+.site-badge {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 2px 8px;
+  border-radius: 4px;
+  margin-right: 8px;
+}
+
+.badge-wanted {
+  background-color: #3b82f6;
+  color: white;
+}
+.badge-jumpit {
+  background-color: #10b981;
+  color: white;
+}
+.badge-programmers {
+  background-color: #6366f1;
+  color: white;
+}
+
+.ai-insight {
+  background: rgba(56, 189, 248, 0.05);
+  border-left: 4px solid #38bdf8;
+  padding: 12px;
+  margin-top: 16px;
+  font-style: italic;
+  font-size: 0.95rem;
+}
