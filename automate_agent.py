@@ -1,6 +1,12 @@
 import os
+import sys
+import io
 from dotenv import load_dotenv
 from main import JobAgent, send_email
+
+# Windows 환경에서 한글 및 이모지 출력을 위한 UTF-8 설정
+if sys.stdout.encoding != 'utf-8':
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 
 def automate():
     # 1. 환경 변수 로드
@@ -8,10 +14,10 @@ def automate():
     recipient_email = os.getenv("RECIPIENT_EMAIL")
     
     if not recipient_email:
-        print("❌ 오류: .env 파일에 RECIPIENT_EMAIL이 설정되지 않았습니다.")
+        print("[Error] .env 파일에 RECIPIENT_EMAIL이 설정되지 않았습니다.")
         return
 
-    print(f"🚀 자동화 에이전트 가동 시작 (수신: {recipient_email})")
+    print(f"[Start] 자동화 에이전트 가동 시작 (수신: {recipient_email})")
 
     # 2. 에이전트 초기화 (기본 설정: 전체 IT)
     preferences = {

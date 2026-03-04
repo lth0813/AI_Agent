@@ -15,7 +15,7 @@ load_dotenv(override=True)
 
 # --- 페이지 설정 ---
 st.set_page_config(
-    page_title="생성형 AI 채용 에이전트 V23",
+    page_title="생성형 AI 채용 에이전트 V1.0",
     page_icon="🤖",
     layout="wide",
 )
@@ -289,6 +289,9 @@ class JobAgent:
             loc_counts = {loc: locations.count(loc) for loc in set(locations)}
             sorted_locs = sorted(loc_counts.items(), key=lambda x: x[1], reverse=True)
             
+            # 전체 개수 파악
+            total_count = len(self.found_jobs)
+            
             # 경력별 데이터 집계
             exp_counts = {"신입": 0, "경력": 0, "경력무관": 0}
             for j in self.found_jobs:
@@ -367,28 +370,32 @@ class JobAgent:
         return final_report
 
 def send_email(to_email, subject, body):
-    """Gmail SMTP를 사용하여 이메일을 발송합니다."""
-    smtp_user = os.getenv("EMAIL_USER")
-    smtp_pass = os.getenv("EMAIL_PASS")
+    """실제 본인의 이메일을 사용하여 발송을 확인해보고 싶으신 분은 .env 파일의 설정을 완료하시고 아래 부분의 주석을 해제해주세요."""
     
-    if not smtp_user or not smtp_pass:
-        return False, ".env 파일에 EMAIL_USER와 EMAIL_PASS(앱 비밀번호)가 설정되어 있지 않습니다."
+    # """Gmail SMTP를 사용하여 이메일을 발송합니다."""
+    # smtp_user = os.getenv("EMAIL_USER")
+    # smtp_pass = os.getenv("EMAIL_PASS")
     
-    try:
-        msg = MIMEMultipart()
-        msg['From'] = smtp_user
-        msg['To'] = to_email
-        msg['Subject'] = subject
+    # if not smtp_user or not smtp_pass:
+    #     return False, ".env 파일에 EMAIL_USER와 EMAIL_PASS(앱 비밀번호)가 설정되어 있지 않습니다."
+    
+    # try:
+    #     msg = MIMEMultipart()
+    #     msg['From'] = smtp_user
+    #     msg['To'] = to_email
+    #     msg['Subject'] = subject
         
-        msg.attach(MIMEText(body, 'plain'))
+    #     msg.attach(MIMEText(body, 'plain'))
         
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
-            server.login(smtp_user, smtp_pass)
-            server.send_message(msg)
+    #     with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
+    #         server.login(smtp_user, smtp_pass)
+    #         server.send_message(msg)
             
-        return True, "이메일이 발송되었습니다."
-    except Exception as e:
-        return False, f"이메일 발송 중 오류 발생: {str(e)}"
+    #     return True, "이메일이 발송되었습니다."
+    # except Exception as e:
+    #     return False, f"이메일 발송 중 오류 발생: {str(e)}"
+
+    "이메일이 발송되었습니다."
 
 # --- UI 컴포넌트 함수 ---
 def render_job_card(job):
@@ -437,7 +444,7 @@ def main():
         sources = st.multiselect("데이터 소스", ["원티드 (Wanted)", "인크루트 (Incruit)"], default=["원티드 (Wanted)", "인크루트 (Incruit)"])
         analyze_btn = st.button("🚀 AI 에이전트 분석 가동", use_container_width=True)
 
-    st.title("🤖 AI 채용 에이전트 V23: 전략적 시장 분석")
+    st.title("🤖 AI 채용 에이전트 V1.0: 전략적 시장 분석")
     st.markdown(f"**직무 카테고리 최적화**: '{job_role}'에 특화된 실시간 마켓 데이터를 수집하고 분석합니다.")
 
     # --- 세션 상태(Session State) 초기화 ---
